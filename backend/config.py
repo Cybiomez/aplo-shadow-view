@@ -121,6 +121,19 @@ class Config:
         self._data["dismissedUpdate"] = version
         self._save()
 
+    # --- последние тексты сообщений пользователям (до 5, свежие первыми) ---
+    @property
+    def recent_messages(self) -> list[str]:
+        return [m for m in self._data.get("recentMessages", []) if isinstance(m, str)][:5]
+
+    def add_recent_message(self, text: str) -> None:
+        text = text.strip()
+        if not text:
+            return
+        recent = [text] + [m for m in self.recent_messages if m != text]
+        self._data["recentMessages"] = recent[:5]
+        self._save()
+
     # --- геометрия окна (чтобы вставало как оставили) ---
     @property
     def window_state(self) -> dict:

@@ -88,6 +88,15 @@ class Api:
     def logoff(self, sid: int, server: str = "") -> dict:
         return actions.logoff(int(sid), server)
 
+    def send_message(self, sid: int, text: str, server: str = "", seconds: int = 300, name: str = "") -> dict:
+        res = actions.send_message(int(sid), text, server, int(seconds), name)
+        if res["ok"]:
+            self._config.add_recent_message(text[:actions.MESSAGE_MAX])
+        return res
+
+    def get_recent_messages(self) -> list[str]:
+        return self._config.recent_messages
+
     # --- реестр серверов и кластеров ---
     def get_registry(self) -> dict:
         return self._get_registry()

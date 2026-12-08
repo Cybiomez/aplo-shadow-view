@@ -3,6 +3,7 @@
 import { api } from "./bridge";
 import type { ActionKind, Registry, Session } from "./types";
 import { icons } from "./ui/icons";
+import { openMessageDialog } from "./ui/messageModal";
 import { initModal, isModalOpen, openModal } from "./ui/modal";
 import { initRegistryModal, openRegistry, setModalRegistry } from "./ui/registryModal";
 import { initServerBar, selectedServers, setRegistry } from "./ui/serverBar";
@@ -168,6 +169,7 @@ function template(): string {
       <span class="count"><b data-count>0</b> сеансов</span>
       <span class="unreach" data-unreach></span>
       <div class="grow"></div>
+      <button class="btn-msg-all" data-msg-all title="Сообщение всем сеансам в списке (с учётом поиска)">${icons.message}Сообщение всем</button>
       <span class="refresh-info" data-refresh-info>—</span>
       <button class="btn-refresh" data-refresh>${icons.refresh}Обновить</button>
     </div>
@@ -189,6 +191,7 @@ function template(): string {
     <div class="massbar" data-massbar>
       <span class="mb-count"><b data-mb-count>0</b> выбрано</span>
       <div class="grow"></div>
+      <button class="mb-btn accent" data-mass-msg>${icons.message}Сообщение выбранным</button>
       <button class="mb-btn" data-mass-disc>${icons.disconnect}Отключить выбранные</button>
       <button class="mb-btn crit" data-mass-logoff>${icons.logoff}Выйти выбранным</button>
       <button class="mb-btn ghost" data-select-disc>Выбрать все отключённые</button>
@@ -245,6 +248,7 @@ function renderList(): void {
         <div class="actions">
           ${btn("view", "view", "Просмотр", true)}
           ${btn("control", "control", "Управление", true)}
+          <button class="act message" data-msg="${key}" title="Сообщение на экран">${icons.message}<span>Сообщение</span></button>
           ${btn("disconnect", "disconnect", "Отключить")}
           ${btn("logoff", "logoff", "Выход")}
         </div>
@@ -462,6 +466,20 @@ function bindActions(): void {
     renderList();
   });
 
+  // сообщения на экран: выбранным и всем видимым
+  el<HTMLElement>("[data-mass-msg]").addEventListener("click", () => {
+    const targets = rows.filter((r) => selectedRows.has(rowKey(r)));
+    openMessageDialog(targets, `выбранные сеансы (${targets.length})`, () => { selectedRows.clear(); renderList(); });
+  });
+  el<HTMLElement>("[data-msg-all]").addEventListener("click", () => {
+    const targets = visibleRows();
+    if (targets.length === 0) { toast("В списке нет сеансов", "err"); return; }
+    const servers = [...new Set(targets.map((r) => (r.server ? serverLabel(r.server, appRegistry) : "этот сервер")))];
+    const where = servers.length > 3 ? `${servers.length} серверов` : servers.join(", ");
+    const filtered = searchQuery.trim() ? ", по поиску" : "";
+    openMessageDialog(targets, `все в списке (${targets.length}): ${where}${filtered}`);
+  });
+
   // список: чекбоксы выделения + действия
   el<HTMLElement>("[data-list]").addEventListener("click", (e) => {
     const check = (e.target as HTMLElement).closest<HTMLInputElement>("[data-check]");
@@ -469,6 +487,12 @@ function bindActions(): void {
       const key = check.dataset.check!;
       check.checked ? selectedRows.add(key) : selectedRows.delete(key);
       renderList();
+      return;
+    }
+    const msgBtn = (e.target as HTMLElement).closest<HTMLElement>("[data-msg]");
+    if (msgBtn) {
+      const r = rows.find((x) => rowKey(x) === msgBtn.dataset.msg);
+      if (r) openMessageDialog([r], `${r.name}${r.server ? ` на ${serverLabel(r.server, appRegistry)}` : ""}`);
       return;
     }
     const btn = (e.target as HTMLElement).closest<HTMLElement>(".act");
