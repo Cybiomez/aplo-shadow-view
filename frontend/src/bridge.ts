@@ -31,6 +31,8 @@ export interface ShadowApi {
   shadow(sid: number, mode: ShadowMode, server?: string): Promise<ActionResult>;
   disconnect(sid: number, server?: string): Promise<ActionResult>;
   logoff(sid: number, server?: string): Promise<ActionResult>;
+  sendMessage(sid: number, text: string, server?: string, seconds?: number, name?: string): Promise<ActionResult>;
+  getRecentMessages(): Promise<string[]>;
 
   // реестр серверов и кластеров
   getRegistry(): Promise<Registry>;
@@ -87,6 +89,8 @@ class RealApi implements ShadowApi {
   shadow(sid: number, mode: ShadowMode, server = "") { return this.api.shadow(sid, mode, server); }
   disconnect(sid: number, server = "") { return this.api.disconnect(sid, server); }
   logoff(sid: number, server = "") { return this.api.logoff(sid, server); }
+  sendMessage(sid: number, text: string, server = "", seconds = 300, name = "") { return this.api.send_message(sid, text, server, seconds, name); }
+  getRecentMessages() { return this.api.get_recent_messages(); }
   getRegistry() { return this.api.get_registry(); }
   addCluster(name: string) { return this.api.add_cluster(name); }
   removeCluster(name: string) { return this.api.remove_cluster(name); }
@@ -184,6 +188,13 @@ class MockApi implements ShadowApi {
   }
   disconnect(sid: number, _server = "") { return this.wait({ ok: true, message: `Сеанс ${sid} отключён` }); }
   logoff(sid: number, _server = "") { return this.wait({ ok: true, message: `Сеанс ${sid} — выход выполнен` }); }
+  private recent: string[] = ["Через 10 минут перезагрузка сервера, сохраните работу", "Выйдите, пожалуйста, из 1С"];
+  sendMessage(sid: number, text: string, _server = "", _seconds = 300, name = "") {
+    const t = text.trim();
+    if (t) this.recent = [t, ...this.recent.filter((m) => m !== t)].slice(0, 5);
+    return this.wait({ ok: !!t, message: t ? `Сообщение для ${name || `сеанса ${sid}`} отправлено` : "Пустое сообщение" });
+  }
+  getRecentMessages() { return this.wait(this.recent.slice()); }
 
   getRegistry() { return this.wait(structuredClone(this.registry)); }
   addCluster(name: string) { if (name && !this.registry.clusters.some((c) => c.name === name)) this.registry.clusters.push({ name, servers: [] }); return this.wait(structuredClone(this.registry)); }
